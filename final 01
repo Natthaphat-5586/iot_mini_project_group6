@@ -1,0 +1,66 @@
+#include <ESP32Servo.h>
+
+// กำหนดขาพิน
+const int trigPin = 5;
+const int echoPin = 18;
+const int servoPin = 13; // สายสีเหลืองของ Servo SG90
+
+#define SOUND_SPEED 0.034
+
+Servo myServo;
+
+long duration;
+float distanceCm;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  // ตั้งค่า Servo SG90 สำหรับ ESP32
+  myServo.setPeriodHertz(50);            // Servo มาตรฐานทำงานที่ 50Hz
+  myServo.attach(servoPin, 500, 2400);   // ช่วง Pulse สำหรับ SG90 (500-2400 us)
+  myServo.write(0);                      // ตำแหน่งเริ่มต้นที่ 0 องศา
+
+  Serial.println("System Ready (SG90)...");
+}
+
+void loop() {
+  // 1. ส่งคลื่น Ultrasonic
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  // 2. อ่านค่าระยะเวลาที่คลื่นสะท้อนกลับ (timeout 30ms)
+  duration = pulseIn(echoPin, HIGH, 30000);
+
+  // 3. คำนวณและแสดงผลออก Serial Monitor ตลอดเวลา
+  if (duration == 0) {
+    Serial.println("Distance: Out of range");
+  } else {
+    distanceCm = duration * SOUND_SPEED / 2;
+
+    Serial.print("Distance: ");
+    Serial.print(distanceCm);
+    Serial.print(" cm");
+
+    // 4. เงื่อนไข: ถ้าระยะ <= 20 cm
+    if (distanceCm > 0 && distanceCm <= 20.0) {
+      Serial.println(" -> DETECTED! Opening to 90 deg...");
+      
+      myServo.write(90);   // หมุนไปที่ 90 องศา
+      delay(2000);         // ค้างไว้ 5 วินาที
+      
+      Serial.println("-> Closing to 0 deg. Done!");
+      myServo.write(0);    // หมุนปิดกลับที่ 0 องศา
+      delay(500);          // รอให้หมุนปิดสุดก่อนเริ่มวัดรอบใหม่
+    } else {
+      Serial.println(" -> Clear");
+    }
+  }
+
+  delay(200); // หน่วงเวลา 0.2 วินาทีก่อนวัดรอบถัดไป
+}
